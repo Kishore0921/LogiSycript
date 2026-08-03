@@ -1,0 +1,54 @@
+import { createContext, useContext, useState, useEffect } from 'react'
+import authService from '../services/authService'
+
+const AuthContext = createContext(null)
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(authService.getUser())
+  const [loading, setLoading] = useState(false)
+
+  const login = async (data) => {
+    setLoading(true)
+    try {
+      const res = await authService.login(data)
+      setUser(res.user)
+      return res
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const register = async (data) => {
+    setLoading(true)
+    try {
+      const res = await authService.register(data)
+      setUser(res.user)
+      return res
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const logout = () => {
+    authService.logout()
+    setUser(null)
+  }
+
+  const updateUser = (updates) => {
+    const updated = { ...user, ...updates }
+    setUser(updated)
+    localStorage.setItem('ls_user', JSON.stringify(updated))
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, isAuthenticated: !!user }}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
+  return ctx
+}
