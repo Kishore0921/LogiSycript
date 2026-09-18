@@ -1,0 +1,482 @@
+# LogiSycript — 12-Feature Implementation Plan
+
+## Current State (Audit Summary)
+
+The existing codebase is a **partial MVP** with:
+
+| Layer | Current State |
+|-------|--------------|
+| **Database** | SQLite via SQLAlchemy (sync), `create_all()` on startup, no Alembic migrations |
+| **Models** | `User`, `Question`, `Submission`, `Analysis`, `Challenge` — 5 tables total |
+| **Auth** | JWT + bcrypt (no cost factor set), Google/GitHub OAuth |
+| **AI** | Static `AI_PROVIDER` env-var switch between OpenAI / Gemini — no fallback chain |
+| **Frontend** | React 19 + Vite 8, TailwindCSS v4, React Router, Context API (no Redux) |
+| **Infra** | No Docker, no Compose, no Redis, no Celery, `render.yaml` for Render |
+| **Tests** | None |
+
+> [!IMPORTANT]
+> The user request specifies "Redux Toolkit" but the existing frontend uses React Context API. We will introduce Redux Toolkit for new feature state (gamification, notifications, collaboration, billing) while preserving existing Context for auth/theme to avoid breaking changes.
+
+---
+
+## User Review Required
+
+> [!WARNING]
+> **PDF Reference File Not Found.** The request references `LogiSycript_Project_Report (2).pdf` for architectural context, but no PDF was found in the project directory. I will proceed using the detailed specifications in the user request itself. If you have this file, please share it.
+
+> [!IMPORTANT]
+> **React Version Mismatch.** The request specifies React 18, but the project already uses React 19.2.6. Downgrading would break the existing app. **I recommend keeping React 19** since it's backward-compatible with 18 patterns. Please confirm.
+
+> [!IMPORTANT]
+> **No Existing Docker/Compose Setup.** There is no `docker-compose.yml`, no `Dockerfile`, no Redis, no Celery, and no PostgreSQL. Feature 1 will create the entire Docker Compose infrastructure from scratch.
+
+> [!IMPORTANT]
+> **API Keys Required.** All 12 features require various API keys. I will create a comprehensive `.env.example` documenting every key, but actual keys must be provided by you before running the app. Features will degrade gracefully when keys are missing where possible.
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> 1. **Judge0 Hosting**: Should we use the public Judge0 API (`judge0-ce.p.rapidapi.com`) with a RapidAPI key, or self-host Judge0 in Docker Compose? Self-hosting adds ~2GB to the image but removes the external dependency. **I'll default to Judge0 API with RapidAPI key** and provide a self-hosted fallback config.
+>
+> 2. **Chroma Vector Store**: Should Chroma run as a separate Docker service, or embedded in the FastAPI process? A separate service is more production-ready. **I'll default to a separate Docker service.**
+>
+> 3. **WebSocket Library**: The request mentions "Yjs or operational transforms." Yjs has a mature Python WebSocket provider (`y-py` + `ypy-websocket`). **I'll use Yjs** since it's the industry standard for collaborative editing.
+>
+> 4. **Push Notifications**: FCM requires a Firebase project. OneSignal requires an account. **I'll implement both adapters** with runtime selection via env var, defaulting to FCM.
+
+---
+
+## Proposed Changes
+
+### Infrastructure Foundation (Prerequisite for All Features)
+
+Before any feature work, we need Docker Compose infrastructure.
+
+#### [NEW] [docker-compose.yml](file:///c:/Users/PC/Desktop/LogiSycript/docker-compose.yml)
+Full Docker Compose stack:
+- `postgres` — PostgreSQL 16
+- `redis` — Redis 7 (for Celery broker, rate limiting, caching)
+- `backend` — FastAPI app (Python 3.12)
+- `celery-worker` — Celery worker process
+- `celery-beat` — Celery beat scheduler
+- `chroma` — ChromaDB vector store (Feature 4)
+- `frontend` — Vite dev server (dev) / Nginx (prod)
+
+#### [NEW] [backend/Dockerfile](file:///c:/Users/PC/Desktop/LogiSycript/backend/Dockerfile)
+Python 3.12 slim image, Docker-in-Docker socket mount for sandboxed execution.
+
+#### [NEW] [frontend/Dockerfile](file:///c:/Users/PC/Desktop/LogiSycript/frontend/Dockerfile)
+Multi-stage: Node 20 build → Nginx serve.
+
+#### [NEW] [.env.example](file:///c:/Users/PC/Desktop/LogiSycript/.env.example)
+Root-level env file with all keys documented per feature.
+
+---
+
+### Feature 1: Database Migration (SQLite → PostgreSQL + Alembic)
+
+**API Keys Required:** None
+
+#### [MODIFY] [config.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/core/config.py)
+- Change `DATABASE_URL` default to PostgreSQL connection string
+- Add `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` settings
+- Add all new settings for features 2-12
+
+#### [MODIFY] [database.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/db/database.py)
+- Switch from sync to async SQLAlchemy 2.0 (`create_async_engine`, `async_sessionmaker`)
+- Remove `check_same_thread` SQLite workaround
+- Replace `init_db()` with Alembic-managed migrations
+- Add `AsyncSession` dependency
+
+#### [MODIFY] [models.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/db/models.py)
+- Add `RoleEnum.institution_admin` value
+- Add new tables:
+  - `Bug` — normalized from `error_analysis` JSON blob (FK to `Analysis`)
+  - `ExecutionResult` — stdout/stderr/exit_code/runtime (FK to `Submission`)
+  - `BadgeXPLog` — XP ledger + badge awards (FK to `User`)
+  - `Subscription` — Stripe subscription data (FK to `User`)
+  - `Notification` — user notifications (FK to `User`)
+  - `CodeEmbedding` — vector embeddings metadata (FK to `Submission`)
+  - `CollabSession` — collaboration session state
+  - `Institution` — institution management
+  - `AuditLog` — action audit trail
+
+#### [NEW] [backend/alembic.ini](file:///c:/Users/PC/Desktop/LogiSycript/backend/alembic.ini)
+#### [NEW] [backend/alembic/](file:///c:/Users/PC/Desktop/LogiSycript/backend/alembic/)
+- `env.py` — async Alembic env configuration
+- `versions/001_initial_schema.py` — full schema migration
+- `versions/002_normalize_error_analysis.py` — data migration for `bugs` table
+
+#### [MODIFY] [dependencies.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/dependencies.py)
+- Switch `get_current_user` to async with `AsyncSession`
+- Add role-based dependency (`require_role("institution_admin")`)
+
+#### [MODIFY] All route files
+- Update all `Session` → `AsyncSession` usage
+- Update all `db.query()` → `select()` + `await db.execute()` (SQLAlchemy 2.0 style)
+
+---
+
+### Feature 2: Sandboxed Code Execution Service
+
+**API Keys Required:** `JUDGE0_API_KEY` (RapidAPI), `JUDGE0_API_URL`
+
+#### [NEW] [backend/app/services/execution_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/execution_service.py)
+- `DockerExecutor` — runs code in network-disabled Docker containers with CPU/memory/time limits
+- `Judge0Executor` — calls Judge0 CE API as external fallback
+- `ExecutionService` — facade that tries Docker first, falls back to Judge0
+- Returns: `ExecutionResult(stdout, stderr, exit_code, runtime_ms, memory_kb)`
+
+#### [NEW] [backend/app/api/routes/execution.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/execution.py)
+- `POST /execute` — run code, return results
+- `GET /execute/{id}` — fetch execution result
+- `GET /execute/languages` — list supported languages
+
+#### [MODIFY] [bugvault.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/bugvault.py)
+- After AI analysis, also run code via execution service
+- Use actual execution results to validate/override AI correctness score
+- Save `ExecutionResult` to database
+
+#### [NEW] [frontend/src/pages/CodeRunner.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/CodeRunner.jsx)
+- Standalone code execution panel with Monaco editor
+- Language selector, run button, output pane
+
+#### [MODIFY] [BugVault.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/BugVault.jsx)
+- Add execution output tab alongside analysis results
+
+---
+
+### Feature 3: Multi-LLM Orchestration
+
+**API Keys Required:** `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`
+
+#### [MODIFY] [ai_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/ai_service.py)
+Major refactor:
+- Add `_call_anthropic()` for Claude (Anthropic SDK)
+- Replace static `AI_PROVIDER` switch with runtime fallback chain: OpenAI → Claude → Gemini
+- Add Pydantic schema validation for every AI response type (`AnalysisResponse`, `ChallengeResponse`, etc.)
+- On malformed JSON: one re-prompt retry with explicit "respond ONLY with valid JSON matching this schema" instruction
+- On API error/rate-limit: automatic fallback to next provider
+- Log provider used + latency to `AuditLog`
+- Preserve all existing prompt templates unchanged
+
+#### [NEW] [backend/app/schemas/ai_schemas.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/schemas/ai_schemas.py)
+- Pydantic models for every AI response type: `AnalysisMetrics`, `ErrorAnalysis`, `CodeItResponse`, `LearnResponse`, `ChallengeResponse`, `RecommendationsResponse`
+
+---
+
+### Feature 4: RAG Personalization
+
+**API Keys Required:** `OPENAI_API_KEY` (for text-embedding-3-small), `CHROMA_HOST`
+
+#### [NEW] [backend/app/services/rag_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/rag_service.py)
+- `embed_submission()` — generate embedding via OpenAI text-embedding-3-small, store in Chroma tagged with `weak_concept`, `user_id`, `language`
+- `retrieve_similar_mistakes()` — query Chroma for similar past submissions by weak_concept
+- `build_personalized_context()` — format retrieved mistakes into prompt context
+
+#### [MODIFY] [ai_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/ai_service.py)
+- `generate_micro_challenge()` now calls `rag_service.retrieve_similar_mistakes()` first and includes context in the prompt
+
+#### [MODIFY] [bugvault.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/bugvault.py)
+- After saving analysis, call `rag_service.embed_submission()` as background task
+
+#### [NEW] [backend/app/tasks/rag_tasks.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/tasks/rag_tasks.py)
+- Celery task for async embedding generation
+
+---
+
+### Feature 5: Gamification (XP, Badges, Leaderboard)
+
+**API Keys Required:** None
+
+#### [NEW] [backend/app/services/gamification_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/gamification_service.py)
+- XP award rules: analysis submission (+10 XP), challenge completion (+25 XP), perfect score (+50 XP), streak milestones
+- Badge definitions: "First Analysis", "Bug Hunter (10 analyses)", "Streak Master (7 days)", "Speed Demon (score > 90)", etc.
+- `award_xp()`, `check_badge_milestones()`, `get_user_rank()`
+
+#### [NEW] [backend/app/api/routes/gamification.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/gamification.py)
+- `GET /gamification/profile` — user's XP, level, badges
+- `GET /gamification/leaderboard` — global/cohort leaderboard (Redis-cached)
+- `GET /gamification/badges` — available badges + unlock status
+
+#### [NEW] [backend/app/tasks/leaderboard_tasks.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/tasks/leaderboard_tasks.py)
+- Celery task to recompute rankings into Redis sorted set
+
+#### [NEW] [frontend/src/pages/Leaderboard.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/Leaderboard.jsx)
+- Global leaderboard with rank, XP, badges
+- User's personal gamification card
+
+#### [MODIFY] [Dashboard.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/Dashboard.jsx)
+- Add XP bar, badge showcase, level indicator
+
+#### [NEW] [frontend/src/store/](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/store/)
+- Redux Toolkit store setup (`store.js`, `gamificationSlice.js`)
+
+---
+
+### Feature 6: Real-Time Collaboration
+
+**API Keys Required:** None
+
+#### [NEW] [backend/app/services/collab_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/collab_service.py)
+- Yjs document management (create/join/leave sessions)
+- Session persistence to `collab_sessions` table
+
+#### [NEW] [backend/app/api/routes/collaboration.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/collaboration.py)
+- `POST /collab/sessions` — create session
+- `GET /collab/sessions/{id}` — get session info
+- `WebSocket /ws/collab/{session_id}` — Yjs WebSocket provider
+
+#### [NEW] [frontend/src/pages/Collaboration.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/Collaboration.jsx)
+- Shared Monaco editor with Yjs binding (`y-monaco`)
+- Participant cursors with colors/names
+- Session creation/joining UI
+
+#### [NEW] [frontend/src/store/collabSlice.js](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/store/collabSlice.js)
+
+---
+
+### Feature 7: Notifications
+
+**API Keys Required:** `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `FCM_SERVER_KEY` or `ONESIGNAL_APP_ID` + `ONESIGNAL_API_KEY`
+
+#### [NEW] [backend/app/services/notification_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/notification_service.py)
+- `send_email()` — SendGrid integration
+- `send_push()` — FCM or OneSignal integration
+- `create_in_app_notification()` — database notification
+
+#### [NEW] [backend/app/api/routes/notifications.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/notifications.py)
+- `GET /notifications` — list user notifications
+- `PUT /notifications/{id}/read` — mark as read
+- `PUT /notifications/read-all` — mark all read
+- `DELETE /notifications/{id}` — delete notification
+
+#### [NEW] [backend/app/tasks/notification_tasks.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/tasks/notification_tasks.py)
+- Celery beat tasks: streak-risk reminders (daily), challenge availability, billing events
+
+#### [NEW] [frontend/src/components/NotificationBell.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/components/NotificationBell.jsx)
+- Bell icon with badge count in header
+- Dropdown panel with notification list
+
+#### [NEW] [frontend/src/store/notificationSlice.js](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/store/notificationSlice.js)
+
+---
+
+### Feature 8: Subscription Billing
+
+**API Keys Required:** `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
+
+#### [NEW] [backend/app/services/billing_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/billing_service.py)
+- Stripe Checkout session creation for Pro/Institution tiers
+- Webhook handler for `checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`
+- HMAC signature verification on all webhooks
+
+#### [NEW] [backend/app/api/routes/billing.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/billing.py)
+- `POST /billing/create-checkout` — create Stripe Checkout session
+- `POST /billing/webhook` — Stripe webhook endpoint
+- `GET /billing/subscription` — current subscription status
+- `POST /billing/cancel` — cancel subscription
+
+#### [NEW] [backend/app/middleware/rate_limit.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/middleware/rate_limit.py)
+- Wire up `slowapi` (already in requirements) with Redis backend
+- Tier-based rate limits: Free (10 AI calls/day), Pro (100/day), Institution (unlimited)
+
+#### [NEW] [frontend/src/pages/Pricing.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/Pricing.jsx)
+- Pricing page with Free/Pro/Institution tier cards
+- Stripe Checkout redirect
+
+#### [NEW] [frontend/src/store/billingSlice.js](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/store/billingSlice.js)
+
+---
+
+### Feature 9: Institution Admin Console
+
+**API Keys Required:** None (uses existing auth)
+
+#### [NEW] [backend/app/api/routes/institution.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/institution.py)
+- `GET /institution/dashboard` — aggregate analytics
+- `POST /institution/cohorts` — create cohort
+- `GET /institution/cohorts/{id}/members` — cohort members + scores
+- `GET /institution/export/csv` — CSV export
+- `GET /institution/export/pdf` — PDF export
+- `PUT /institution/settings` — plagiarism/AI-detection thresholds
+
+#### [NEW] [backend/app/services/institution_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/institution_service.py)
+- Cohort management, aggregate analytics queries, export generation
+
+#### [NEW] [frontend/src/pages/InstitutionAdmin.jsx](file:///c:/Users/PC/Desktop/LogiSycript/frontend/src/pages/InstitutionAdmin.jsx)
+- Admin dashboard with cohort management, analytics charts, export buttons
+- Gated by `institution_admin` role
+
+---
+
+### Feature 10: GitHub PR-Review Bot
+
+**API Keys Required:** `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`
+
+#### [NEW] [backend/app/api/routes/github_bot.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/github_bot.py)
+- `POST /github/webhook` — receives `pull_request` webhooks
+- HMAC signature verification
+- Extracts diff, runs through constrained Socratic mentor prompt
+- Posts inline review comments via GitHub API
+
+#### [NEW] [backend/app/services/github_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/github_service.py)
+- GitHub App authentication (JWT → installation token)
+- PR diff parsing, review comment posting
+
+---
+
+### Feature 11: VS Code Extension
+
+**API Keys Required:** User's LogiSycript JWT (device-code OAuth flow)
+
+#### [NEW] [vscode-extension/](file:///c:/Users/PC/Desktop/LogiSycript/vscode-extension/)
+- `package.json` — VS Code extension manifest
+- `src/extension.ts` — activation, command registration
+- `src/auth.ts` — device-code OAuth flow
+- `src/bugvault.ts` — Bug Vault webview panel
+- `src/mentor.ts` — Code Mentor webview panel
+- `tsconfig.json`, `.vscodeignore`
+
+#### [NEW] [backend/app/api/routes/device_auth.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/device_auth.py)
+- `POST /auth/device/code` — generate device code
+- `POST /auth/device/token` — poll for token after user authorizes
+- `GET /auth/device/authorize` — user-facing authorization page
+
+---
+
+### Feature 12: Security Hardening
+
+**API Keys Required:** None (uses existing keys for webhook verification)
+
+#### [MODIFY] [security.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/core/security.py)
+- Set bcrypt cost factor to 12: `CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)`
+
+#### [NEW] [backend/app/services/audit_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/audit_service.py)
+- `log_action(user_id, action, details, result)` — writes to `audit_log` table
+- Decorator `@audit_logged` for route handlers
+
+#### [MODIFY] [ai_service.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/services/ai_service.py)
+- All prompts now use escaped data substitution (XML-tagged code blocks, never raw interpolation)
+- Add prompt injection defense: code is wrapped in `<user_code>` tags with explicit instruction to treat as data
+
+#### [MODIFY] All webhook routes (billing, github_bot)
+- Verify HMAC signatures before processing
+
+#### [MODIFY] All score-affecting and AI-invoking routes
+- Add `audit_service.log_action()` calls
+
+#### [NEW] [backend/app/api/routes/audit.py](file:///c:/Users/PC/Desktop/LogiSycript/backend/app/api/routes/audit.py)
+- `GET /audit/logs` — admin-only audit log viewer
+
+---
+
+## Verification Plan
+
+### Automated Tests
+
+Each feature will include tests in `backend/tests/` and `frontend/src/__tests__/`:
+
+```bash
+# Backend tests (pytest + httpx async client)
+cd backend && python -m pytest tests/ -v --tb=short
+
+# Frontend tests (Vitest)
+cd frontend && npx vitest run
+
+# Full stack smoke test
+docker compose up -d
+curl http://localhost:8000/health
+curl http://localhost:5173
+docker compose down
+```
+
+### Per-Feature Verification
+After each feature:
+1. `docker compose up --build` — verify all services start without errors
+2. Run feature-specific test suite
+3. Manual smoke test of the new endpoints via `/docs` (Swagger)
+4. Verify existing features (auth, mentor, bugvault) still work
+
+### Manual Verification
+- Auth flow (register/login) works end-to-end
+- Bug Vault analysis returns execution results (Feature 2)
+- AI calls fallback correctly when primary provider is unavailable (Feature 3)
+- Challenges are personalized based on past mistakes (Feature 4)
+- XP/badges awarded correctly (Feature 5)
+- Two users can collaborate in real-time (Feature 6)
+- Notifications appear in the UI (Feature 7)
+- Stripe checkout flow completes (Feature 8, requires test mode keys)
+- Institution admin can view cohort analytics (Feature 9)
+- PR review comments posted on GitHub (Feature 10, requires test repo)
+- VS Code extension connects and shows Bug Vault (Feature 11)
+- Audit logs populated for all AI calls (Feature 12)
+
+---
+
+## API Keys Summary
+
+| Feature | Key | Source | Required? |
+|---------|-----|--------|-----------|
+| 1. DB Migration | None | — | — |
+| 2. Code Execution | `JUDGE0_API_KEY`, `JUDGE0_API_URL` | [RapidAPI](https://rapidapi.com/judge0-official/api/judge0-ce) | Optional (Docker fallback) |
+| 3. Multi-LLM | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | OpenAI, Anthropic, Google | At least one required |
+| 4. RAG | `OPENAI_API_KEY` (embedding) | OpenAI | Required for embeddings |
+| 5. Gamification | None | — | — |
+| 6. Collaboration | None | — | — |
+| 7. Notifications | `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `FCM_SERVER_KEY` | SendGrid, Firebase | Optional |
+| 8. Billing | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | [Stripe](https://stripe.com) | Required for billing |
+| 9. Institution | None | — | — |
+| 10. GitHub Bot | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | GitHub App settings | Required for bot |
+| 11. VS Code Extension | User's JWT | LogiSycript auth | — |
+| 12. Security | None | — | — |
+
+---
+
+## Execution Order & Dependencies
+
+```mermaid
+graph TD
+    A["F1: DB Migration + Docker Compose"] --> B["F2: Code Execution"]
+    A --> C["F3: Multi-LLM"]
+    C --> D["F4: RAG Personalization"]
+    A --> E["F5: Gamification"]
+    A --> F["F6: Collaboration"]
+    A --> G["F7: Notifications"]
+    A --> H["F8: Billing"]
+    H --> I["F9: Institution Admin"]
+    C --> J["F10: GitHub Bot"]
+    A --> K["F11: VS Code Extension"]
+    B --> L["F12: Security Hardening"]
+    C --> L
+    H --> L
+    J --> L
+```
+
+Features will be built strictly in order 1→12 as specified, with each feature fully tested before moving to the next.
+
+---
+
+## Estimated Scope
+
+| Feature | New Files | Modified Files | Est. Lines |
+|---------|-----------|----------------|------------|
+| Infrastructure | 5 | 0 | ~300 |
+| F1: DB Migration | 8 | 12 | ~1,500 |
+| F2: Code Execution | 4 | 2 | ~600 |
+| F3: Multi-LLM | 2 | 1 | ~400 |
+| F4: RAG | 3 | 2 | ~350 |
+| F5: Gamification | 5 | 2 | ~700 |
+| F6: Collaboration | 4 | 1 | ~600 |
+| F7: Notifications | 4 | 1 | ~500 |
+| F8: Billing | 4 | 2 | ~600 |
+| F9: Institution | 3 | 1 | ~700 |
+| F10: GitHub Bot | 2 | 0 | ~400 |
+| F11: VS Code Ext | 6 | 1 | ~500 |
+| F12: Security | 2 | 5 | ~300 |
+| **Total** | **~52** | **~30** | **~7,450** |
+
+> [!CAUTION]
+> This is a very large implementation (~7,500 lines across ~80 file touches). I recommend using the `/goal` command for autonomous execution after plan approval, as this will take many iterations to complete.

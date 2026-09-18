@@ -24,76 +24,54 @@
 - SQLite Database (easily upgradeable to PostgreSQL)
 - JWT Authentication & OAuth2 (Google/GitHub)
 - Passlib (Bcrypt) for password hashing
-- OpenAI & Gemini API integration
-
-### Deployment
-- Configured for Render (`render.yaml` & `Procfile`)
+- OpenAI, Gemini, & Nvidia NIM API integration
 
 ---
 
-## 🚀 Getting Started Locally
+## 📋 Prerequisites
 
-### 1. Backend Setup
-
-Open a terminal and navigate to the backend folder:
-```bash
-cd backend
-
-# Create a virtual environment
-python -m venv venv
-
-# Activate it (Windows)
-venv\Scripts\activate
-
-# Or (Mac/Linux)
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start the FastAPI server
-uvicorn app.main:app --reload
-```
-The backend will run at `http://localhost:8000`.
-
-### 2. Frontend Setup
-
-Open another terminal and navigate to the frontend folder:
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start the Vite development server
-npm run dev
-```
-The frontend will run at `http://localhost:5173`.
+Before you begin, ensure you have the following installed on your machine:
+- **Python 3.10+** (for the backend)
+- **Node.js 18+ & npm** (for the frontend)
+- **PowerShell** (for running the setup scripts on Windows)
 
 ---
 
-## 🔑 Environment Variables
+## 🚀 Getting Started Locally (The Easy Way)
 
-### Backend (`backend/.env`)
-Copy `backend/.env.example` to `backend/.env` and update the values:
-- `SECRET_KEY`: Generate a secure random string
-- `OPENAI_API_KEY`: Your OpenAI API key
-- `GEMINI_API_KEY`: Your Gemini API key (optional)
-- `AI_PROVIDER`: "openai" or "gemini"
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: For Google OAuth
-- `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`: For GitHub OAuth
+We have included automated PowerShell scripts to easily run the project locally without opening multiple terminals.
 
-### Frontend (`frontend/.env`)
-Copy `frontend/.env.example` to `frontend/.env` and update:
-- `VITE_API_URL`: Backend URL (defaults to `http://localhost:8000`)
-- `VITE_GOOGLE_CLIENT_ID`: Your Google Client ID
-- `VITE_GITHUB_CLIENT_ID`: Your GitHub Client ID
+### 1. Configure Environment Variables
+Before starting the servers for the first time, you must configure your `.env` files.
+- Copy `backend/.env.example` to `backend/.env`
+- Copy `frontend/.env.example` to `frontend/.env` (if applicable)
+
+*Note: You do not need real Google or GitHub Client IDs for local development. If you leave the placeholders as they are, LogiSycript will automatically mock the OAuth login flow so you can develop and test without registering an app!*
+
+### 2. Start Both Servers
+Open a PowerShell terminal in the root directory of the project and run:
+```powershell
+.\start.ps1
+```
+This script will automatically:
+- Activate the Python virtual environment and start the **FastAPI Backend on port 8000**.
+- Start the **Vite React Frontend on port 5173**.
+
+Both servers will launch in separate windows. 
+You can now visit the frontend at `http://localhost:5173` and the backend API documentation at `http://127.0.0.1:8000/docs`.
+
+### 3. Run Backend Tests
+To ensure the backend logic and database are functioning correctly, you can run the automated test suite:
+```powershell
+.\test.ps1
+```
+This script automatically configures the `PYTHONPATH` and runs `pytest`.
 
 ---
 
 ## 🌟 Features Overview
 
-1. **Authentication**: JWT-based email/password login and seamless OAuth (Google/GitHub).
+1. **Authentication**: JWT-based email/password login and seamless OAuth (Google/GitHub) with local mocking support.
 2. **Dashboard**: Unified view of your learning stats, streaks, recent activity, and active micro-challenges.
 3. **Code Mentor**: Ask programming questions and get structured responses (explanations, examples, complexities) using Socratic methods.
 4. **Bug Vault**: Paste code for AI analysis. Receives a score (0-100), syntax/logic error breakdowns, debugged code, and optimization suggestions.

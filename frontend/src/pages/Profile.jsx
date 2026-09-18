@@ -118,26 +118,14 @@ export default function Profile() {
 
         {/* Change Password */}
         {!isOAuth ? (
-          <div className="glass-card animate-fadeInUp stagger-3" style={{ padding: 24 }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 20 }}>Change Password</h3>
-            <form onSubmit={handlePasswordChange} style={{ maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div>
-                <label className="label">Current Password</label>
-                <input type="password" className="input" value={pwdForm.current_password} onChange={e => setPwdForm({ ...pwdForm, current_password: e.target.value })} />
-              </div>
-              <div>
-                <label className="label">New Password</label>
-                <input type="password" className="input" placeholder="Min. 8 characters" value={pwdForm.new_password} onChange={e => setPwdForm({ ...pwdForm, new_password: e.target.value })} />
-              </div>
-              <div>
-                <label className="label">Confirm New Password</label>
-                <input type="password" className="input" value={pwdForm.confirm} onChange={e => setPwdForm({ ...pwdForm, confirm: e.target.value })} />
-              </div>
-              <button type="submit" className="btn-secondary" disabled={pwdLoading || !pwdForm.current_password || !pwdForm.new_password} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
-                {pwdLoading ? <span className="spinner" style={{ width: 14, height: 14 }} /> : <KeyRound size={14} />} 
-                Update Password
-              </button>
-            </form>
+          <div className="glass-card animate-fadeInUp stagger-3" style={{ padding: 24, display: 'flex', alignItems: 'flex-start', gap: 12, background: 'rgba(239,68,68,0.05)' }}>
+            <ShieldAlert size={20} color="#ef4444" style={{ marginTop: 2 }} />
+            <div>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>Password Management</h3>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                To change your password, please sign out and use the <strong>Forgot Password</strong> link on the login screen. We will send a secure reset link to your email.
+              </p>
+            </div>
           </div>
         ) : (
           <div className="glass-card animate-fadeInUp stagger-3" style={{ padding: 24, display: 'flex', alignItems: 'flex-start', gap: 12, background: 'rgba(59,130,246,0.05)' }}>

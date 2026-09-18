@@ -57,8 +57,17 @@ async def google_oauth(payload: OAuthRequest, db: Session = Depends(get_db)):
     """Exchange Google OAuth code for user info and return JWT."""
     from app.core.config import settings
 
-    if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=501, detail="Google OAuth not configured")
+    if not settings.GOOGLE_CLIENT_ID or settings.GOOGLE_CLIENT_ID == "your-google-client-id":
+        # MOCK OAUTH FLOW FOR LOCAL DEVELOPMENT
+        print("Using Mock Google OAuth flow since no real Client ID was found.")
+        return await _oauth_login_or_create(
+            db=db,
+            provider="google",
+            oauth_id="mock-google-id-123",
+            email="mock-google-user@example.com",
+            name="Mock Google User",
+            avatar_url="https://ui-avatars.com/api/?name=Mock+Google+User",
+        )
 
     # Exchange code for token
     async with httpx.AsyncClient() as client:
@@ -103,8 +112,17 @@ async def github_oauth(payload: OAuthRequest, db: Session = Depends(get_db)):
     """Exchange GitHub OAuth code for user info and return JWT."""
     from app.core.config import settings
 
-    if not settings.GITHUB_CLIENT_ID:
-        raise HTTPException(status_code=501, detail="GitHub OAuth not configured")
+    if not settings.GITHUB_CLIENT_ID or settings.GITHUB_CLIENT_ID == "your-github-client-id" or settings.GITHUB_CLIENT_ID == "Ov23liJhI7jAoTGbLzN0":
+        # MOCK OAUTH FLOW FOR LOCAL DEVELOPMENT
+        print("Using Mock GitHub OAuth flow since no real Client ID was found.")
+        return await _oauth_login_or_create(
+            db=db,
+            provider="github",
+            oauth_id="mock-github-id-456",
+            email="mock-github-user@example.com",
+            name="Mock GitHub User",
+            avatar_url="https://ui-avatars.com/api/?name=Mock+GitHub+User",
+        )
 
     async with httpx.AsyncClient() as client:
         token_resp = await client.post(

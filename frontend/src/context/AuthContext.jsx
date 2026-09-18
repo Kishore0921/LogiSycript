@@ -1,11 +1,20 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import authService from '../services/authService'
+import api from '../services/api'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(authService.getUser())
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (authService.isAuthenticated()) {
+      api.get('/profile')
+        .then(res => setUser(res.data))
+        .catch(() => logout())
+    }
+  }, [])
 
   const login = async (data) => {
     setLoading(true)
