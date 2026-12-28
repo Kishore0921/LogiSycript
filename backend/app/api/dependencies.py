@@ -17,16 +17,34 @@ def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    payload = decode_token(token)
+    payload = decode_token(token, expected_type="access")
     if payload is None:
         raise credentials_exception
 
-    user_id: int = payload.get("sub")
+    user_id = payload.get("sub")
     if user_id is None:
         raise credentials_exception
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    try:
+        uid = int(user_id)
+    except (ValueError, TypeError):
+        raise credentials_exception
+
+    user = db.query(User).filter(User.id == uid).first()
     if user is None:
         raise credentials_exception
 
     return user
+
+
+def require_role(*roles: str):
+    """Dependency enforcing that the authenticated user has one of the allowed roles."""
+    def _checker(current_user: User = Depends(get_current_user)) -> User:
+        user_role = current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role)
+        if user_role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions for this resource",
+            )
+        return current_user
+    return _checker

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Zap, Brain, Bug, BarChart2, Target, Sparkles, Shield, ArrowRight, CheckCircle, Star, Code2, Users, TrendingUp, ChevronRight } from 'lucide-react'
+import { Zap, Brain, Bug, BarChart2, Target, Sparkles, Shield, ArrowRight, CheckCircle, ChevronRight } from 'lucide-react'
 
 const features = [
   { icon: Brain,    title: 'AI Code Mentor',       color: '#6366f1', desc: 'Ask programming questions and get structured explanations with code examples, best practices, and complexity analysis.' },

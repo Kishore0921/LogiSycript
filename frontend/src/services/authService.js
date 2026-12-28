@@ -26,7 +26,12 @@ export const authService = {
   },
 
   logout() {
+    const refreshToken = localStorage.getItem('ls_refresh_token')
+    if (refreshToken) {
+      api.post('/logout', { refresh_token: refreshToken }).catch(() => {})
+    }
     localStorage.removeItem('ls_token')
+    localStorage.removeItem('ls_refresh_token')
     localStorage.removeItem('ls_user')
   },
 
@@ -45,8 +50,11 @@ export const authService = {
   },
 }
 
-function _saveSession({ access_token, user }) {
+function _saveSession({ access_token, refresh_token, user }) {
   localStorage.setItem('ls_token', access_token)
+  if (refresh_token) {
+    localStorage.setItem('ls_refresh_token', refresh_token)
+  }
   localStorage.setItem('ls_user', JSON.stringify(user))
 }
 

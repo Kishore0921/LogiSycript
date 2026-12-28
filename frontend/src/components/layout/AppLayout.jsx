@@ -2,18 +2,24 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
+import NotificationBell from '../NotificationBell'
 import {
-  LayoutDashboard, Brain, Bug, BarChart2, History, User,
-  LogOut, Sun, Moon, Menu, X, Zap, ChevronLeft
+  LayoutDashboard, Brain, Bug, Target, BarChart2, History, User, Settings,
+  Trophy, Users, CreditCard, LogOut, Sun, Moon, Menu, X, Zap, ChevronLeft
 } from 'lucide-react'
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/mentor',    icon: Brain,           label: 'Code Mentor' },
   { to: '/bugvault',  icon: Bug,             label: 'Bug Vault' },
+  { to: '/challenges', icon: Target,         label: 'Challenges' },
   { to: '/analytics', icon: BarChart2,       label: 'Analytics' },
   { to: '/history',   icon: History,         label: 'History' },
+  { to: '/leaderboard', icon: Trophy,        label: 'Leaderboard' },
+  { to: '/collab',    icon: Users,           label: 'Collaborate' },
+  { to: '/pricing',   icon: CreditCard,      label: 'Plans' },
   { to: '/profile',   icon: User,            label: 'Profile' },
+  { to: '/settings',  icon: Settings,        label: 'Settings' },
 ]
 
 export default function AppLayout({ children }) {
@@ -49,7 +55,7 @@ export default function AppLayout({ children }) {
                   LogiSycript
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
-                  AI Code Mentor
+                  Master the Logic of Syntax
                 </div>
               </div>
             )}
@@ -57,7 +63,7 @@ export default function AppLayout({ children }) {
         </div>
 
         {/* Nav */}
-        <nav style={{ flex: 1, padding: '16px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <nav style={{ flex: 1, padding: '16px 8px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
           {navItems.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
@@ -106,17 +112,16 @@ export default function AppLayout({ children }) {
           background: 'var(--bg-secondary)', position: 'sticky', top: 0, zIndex: 50,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {/* Mobile menu toggle */}
             <button className="btn-icon" style={{ display: 'none' }} id="mobile-menu-btn"
               onClick={() => setMobileOpen(!mobileOpen)}>
               {mobileOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
-            {/* Desktop collapse toggle */}
             <button className="btn-icon" onClick={() => setCollapsed(!collapsed)} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
               <ChevronLeft size={18} style={{ transform: collapsed ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s' }} />
             </button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <NotificationBell />
             <button className="btn-icon" onClick={toggleTheme} title="Toggle theme" id="theme-toggle">
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>

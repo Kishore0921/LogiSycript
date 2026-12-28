@@ -1,95 +1,268 @@
-# LogiSycript 🚀
+# LogiSycript — Master the Logic of Syntax
 
-> **Master the Logic of Syntax**
-> LogiSycript is a modern, AI-powered Coding Mentor and Code Analysis Platform. 
-> Built as a production-ready SaaS application.
+> **AI-Powered Coding Mentor, Static Code Analysis, and Personalized Programming Learning Platform.**
 
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-- React.js with Vite
-- Tailwind CSS (v4)
-- React Router DOM
-- Axios for API requests
-- Monaco Editor for code input
-- Recharts for learning analytics
-- Lucide React for icons
-- Framer Motion & CSS Animations
-
-### Backend
-- FastAPI (Python)
-- SQLAlchemy ORM
-- SQLite Database (easily upgradeable to PostgreSQL)
-- JWT Authentication & OAuth2 (Google/GitHub)
-- Passlib (Bcrypt) for password hashing
-- OpenAI, Gemini, & Nvidia NIM API integration
+LogiSycript helps **Students** and **Professionals** understand programming concepts, debug code, track quantitative quality metrics, and practice weak areas through adaptive micro-challenges.
 
 ---
 
-## 📋 Prerequisites
+## 1. Project Overview
 
-Before you begin, ensure you have the following installed on your machine:
-- **Python 3.10+** (for the backend)
-- **Node.js 18+ & npm** (for the frontend)
-- **PowerShell** (for running the setup scripts on Windows)
+Many learners struggle not just with syntax, but with understanding *why* their code fails, how to structure maintainable solutions, and which underlying concepts need reinforcement. LogiSycript unifies:
+
+- **Socratic AI Code Mentor** (`Code It` & `Learn` modes)
+- **Bug Vault** static code analysis with deterministic backend-enforced **Metric Score (0–100)**
+- **Adaptive Micro-Challenges** automatically generated whenever a Bug Vault score is **≤ 65**
+- **Learning Analytics & History** backed by real database records
 
 ---
 
-## 🚀 Getting Started Locally (The Easy Way)
+## 2. Key Features
 
-We have included automated PowerShell scripts to easily run the project locally without opening multiple terminals.
+- **Authentication & User Roles**: Email/password registration and login, JWT access tokens with refresh token rotation and revocation (`/logout`, `/refresh`), bcrypt password hashing (cost 12), Google & GitHub OAuth2 (with configurable local dev mock fallback), and `student` / `professional` / `institution_admin` roles.
+- **Personalized Dashboard**: Live database-backed overview of questions asked, code analyses, average Metric Score, total/completed/pending challenges, learning streak, weekly activity chart, and weak concept distribution.
+- **Code Mentor**:
+  - **Code It**: Problem understanding, logical approach, step-by-step explanation, algorithm, code implementation, complexity analysis, and alternative approaches.
+  - **Learn**: Concept introduction, definition, explanation, key terminology, code implementation, walkthrough, common mistakes, practical applications, and knowledge-check questions.
+- **Bug Vault**: Monaco Editor code input, static AI analysis across **Correctness (25)**, **Readability (25)**, **Maintainability (25)**, and **Efficiency (25)**, backend-clamped `total_score`, normalized `Bug` records, debugged code, optimization suggestions, and "Learn from Errors".
+- **Adaptive Micro-Challenges**: Automatically generated when `total_score <= 65`, linked to the originating analysis, filterable by status/difficulty, solvable in a dedicated Monaco Editor workspace (`Challenges` & `ChallengeDetail`), with idempotent XP/streak rewards.
+- **Learning Analytics**: Recharts visualizations for languages/topics studied, mistake categories, weekly improvement trend, weak/strong concepts, date-window filtering (`?days=7|30|90`), and personalized recommendations.
+- **History & Profile**: Searchable, sortable, paginated history for Mentor Questions and Bug Vault Analyses with detail views and deletion; Profile management with password updates, connected providers, and account deletion.
+- **Modular Platform Extensions**:
+  - Multi-LLM Orchestration (`NVIDIA NIM`, `OpenAI`, `Anthropic Claude`, `Google Gemini`) with automatic fallback, schema validation, and `/ai/health` reporting.
+  - User-isolated RAG personalization (`rag_service.py`) with zero-dependency local similarity fallback.
+  - Isolated external code execution adapter (`Judge0 CE` via `/execute`) — never executes submitted code inside the FastAPI process.
+  - Gamification (`/gamification/profile`, `/leaderboard`, `/badges`), In-app Notifications (`/notifications`), Real-time Collaboration rooms (`/collab/sessions`, `/ws/collab/{code}`), Stripe Billing webhooks (`/billing/webhook`), Institution Admin console (`/institution/*`), and GitHub PR webhook verification (`/github/webhook`).
 
-### 1. Configure Environment Variables
-Before starting the servers for the first time, you must configure your `.env` files.
-- Copy `backend/.env.example` to `backend/.env`
-- Copy `frontend/.env.example` to `frontend/.env` (if applicable)
+---
 
-*Note: You do not need real Google or GitHub Client IDs for local development. If you leave the placeholders as they are, LogiSycript will automatically mock the OAuth login flow so you can develop and test without registering an app!*
+## 3. Technology Stack
 
-### 2. Start Both Servers
-Open a PowerShell terminal in the root directory of the project and run:
-```powershell
-.\start.ps1
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router DOM 7, Axios, Monaco Editor, Recharts, Lucide React, Framer Motion |
+| **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, python-jose (JWT), bcrypt, slowapi |
+| **Database & Cache** | PostgreSQL 16 (production), SQLite (local dev/testing), Redis 7 |
+| **AI Providers** | OpenAI, Google Gemini, Anthropic Claude, NVIDIA NIM |
+| **Infrastructure** | Docker, Docker Compose, Nginx, GitHub Actions |
+
+---
+
+## 4. System Architecture
+
+```mermaid
+flowchart LR
+  U[Browser / React SPA] -->|HTTPS / REST & WS| B[FastAPI Backend]
+  B --> DB[(PostgreSQL / SQLite)]
+  B --> R[(Redis)]
+  B -->|Multi-LLM Adapter| AI[OpenAI / Gemini / Claude / NVIDIA]
+  B -->|Isolated Execution| J0[Judge0 CE API]
 ```
-This script will automatically:
-- Activate the Python virtual environment and start the **FastAPI Backend on port 8000**.
-- Start the **Vite React Frontend on port 5173**.
 
-Both servers will launch in separate windows. 
-You can now visit the frontend at `http://localhost:5173` and the backend API documentation at `http://127.0.0.1:8000/docs`.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed component diagrams and data flows.
 
-### 3. Run Backend Tests
-To ensure the backend logic and database are functioning correctly, you can run the automated test suite:
-```powershell
-.\test.ps1
+---
+
+## 5. Repository Structure
+
+```text
+LogiSycript/
+├── .github/workflows/ci.yml    # GitHub Actions CI pipeline
+├── backend/
+│   ├── alembic/                # Database migrations
+│   ├── app/
+│   │   ├── api/routes/         # FastAPI route handlers
+│   │   ├── core/               # Config & security utilities
+│   │   ├── db/                 # SQLAlchemy engine & models
+│   │   ├── middleware/         # Security headers & rate limiting
+│   │   ├── schemas/            # Pydantic request/response schemas
+│   │   ├── services/           # AI, RAG, Execution, Gamification, Audit
+│   │   └── main.py             # FastAPI application entrypoint
+│   ├── tests/                  # Pytest automated test suite
+│   ├── alembic.ini
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/         # Layout & NotificationBell
+│   │   ├── context/            # AuthContext & ThemeContext
+│   │   ├── pages/              # Dashboard, Mentor, BugVault, Challenges, etc.
+│   │   └── services/           # Axios client & authService
+│   ├── Dockerfile              # Multi-stage Node -> Nginx build
+│   ├── nginx.conf
+│   └── package.json
+├── docker-compose.yml          # Standard full-stack Compose
+├── docker-compose.prod.yml     # Production Compose overrides
+├── .env.example                # Documented environment variables
+├── .gitignore
+├── .dockerignore
+├── PROJECT_AUDIT.md
+├── ARCHITECTURE.md
+├── DEPLOYMENT.md
+├── SECURITY.md
+├── CONTRIBUTING.md
+└── CHANGELOG.md
 ```
-This script automatically configures the `PYTHONPATH` and runs `pytest`.
 
 ---
 
-## 🌟 Features Overview
+## 6. Prerequisites
 
-1. **Authentication**: JWT-based email/password login and seamless OAuth (Google/GitHub) with local mocking support.
-2. **Dashboard**: Unified view of your learning stats, streaks, recent activity, and active micro-challenges.
-3. **Code Mentor**: Ask programming questions and get structured responses (explanations, examples, complexities) using Socratic methods.
-4. **Bug Vault**: Paste code for AI analysis. Receives a score (0-100), syntax/logic error breakdowns, debugged code, and optimization suggestions.
-5. **Adaptive Challenges**: If your Bug Vault score is ≤ 65, LogiSycript auto-generates a micro-challenge tailored to your weakest concept.
-6. **Learning Analytics**: Visual charts tracking your topics, mistake patterns, and score improvement trends.
-7. **History**: Searchable history of all past questions and analyses.
-8. **Profile**: Manage your personal information and security settings.
+- **Git**
+- **Docker & Docker Compose** (for containerized runs)
+- **Python 3.12+** (or 3.10+) & **Node.js 20+** / **npm** (for local non-Docker development)
 
 ---
 
-## 🚢 Deployment (Render)
+## 7. Environment Setup
 
-This project includes a `render.yaml` file for easy deployment as a Blueprint on Render.
+1. Copy the template:
+   ```bash
+   cp .env.example .env
+   ```
+2. Set a strong `SECRET_KEY` (required in production):
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+3. Configure at least one AI provider key (`NVIDIA_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`) and set `AI_PROVIDER`.
+4. Optional integrations (`GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `STRIPE_*`, `JUDGE0_API_KEY`, `SENDGRID_API_KEY`) can be left blank; the app starts cleanly without them.
 
-1. Push this repository to GitHub.
-2. Go to [Render Dashboard](https://dashboard.render.com).
-3. Click **New** -> **Blueprint**.
-4. Connect the repository.
-5. Render will automatically detect the backend (Web Service) and frontend (Static Site) and deploy them.
+---
 
-Enjoy mastering the logic of syntax! 🚀
+## 8. How to Run the Project
+
+### Option A: Run Using Docker (Recommended)
+
+```bash
+# 1. Clone and enter directory
+git clone <your-repo-url>
+cd LogiSycript
+
+# 2. Configure environment
+cp .env.example .env
+# Edit .env and add at least one AI API key + strong SECRET_KEY
+
+# 3. Build and start all services (PostgreSQL, Redis, Backend, Frontend)
+docker compose build
+docker compose up -d
+
+# 4. Check service health
+docker compose ps
+docker compose logs -f backend
+```
+
+- **Frontend**: `http://localhost:5173`
+- **Backend API**: `http://localhost:8000`
+- **Swagger UI** (non-production): `http://localhost:8000/docs`
+- **Stop services**: `docker compose down`
+- **Restart services**: `docker compose restart`
+
+> Database migrations (`alembic upgrade head`) run automatically when the backend container starts.
+
+### Option B: Run Without Docker (Local Development)
+
+**Backend (Windows PowerShell):**
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy ..\.env.example .env
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+**Backend (Linux/macOS):**
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+**Frontend (new terminal):**
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+- **Frontend**: `http://localhost:5173`
+- **Backend API**: `http://127.0.0.1:8000`
+
+### Option C: Production Deployment
+
+Use `docker-compose.yml` combined with `docker-compose.prod.yml` behind an HTTPS reverse proxy (Nginx, Caddy, or Traefik), or deploy using [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## 9. Database Setup & Migrations
+
+- **Production**: PostgreSQL 16 (`postgresql+psycopg2://...`).
+- **Local Development / Testing**: SQLite (`sqlite:///./logisycript.db`).
+- **Migrations**:
+  ```bash
+  cd backend
+  alembic upgrade head
+  ```
+- Create a new migration after modifying `app/db/models.py`:
+  ```bash
+  alembic revision --autogenerate -m "describe_change"
+  ```
+
+---
+
+## 10. API Documentation
+
+- Base URL: `http://localhost:8000` (and versioned prefix `/api/v1`)
+- Swagger UI: `/docs` (automatically disabled when `ENVIRONMENT=production` and `DEBUG=false`)
+- ReDoc: `/redoc`
+- Health & Readiness: `GET /health`, `GET /ready`
+
+---
+
+## 11. Testing & Quality Checks
+
+**Backend Tests (`pytest`):**
+```bash
+cd backend
+pytest tests/ -v --tb=short
+```
+
+**Frontend Lint & Build:**
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+---
+
+## 12. Troubleshooting
+
+- **Port 8000 or 5173 already in use**: Stop conflicting processes or remap ports in `docker-compose.yml`.
+- **AI service returns 503**: Ensure at least one valid provider key is set in `.env` and `AI_PROVIDER` matches it. Check `GET /ai/health`.
+- **Database migration errors**: Ensure `DATABASE_URL_SYNC` points to a reachable database and run `alembic upgrade head`.
+- **CORS errors**: Add your frontend origin to `CORS_ORIGINS` and `FRONTEND_URL` in `.env`.
+
+---
+
+## 13. Security
+
+See [SECURITY.md](SECURITY.md) for secret management, JWT rotation, user-level data isolation, code execution isolation, and vulnerability reporting.
+
+---
+
+## 14. Roadmap
+
+- **Completed**: Auth + JWT refresh rotation, Role-based access, Dashboard, Code Mentor (`Code It` & `Learn`), Bug Vault + deterministic Metric Score, Adaptive Micro-Challenges, Analytics, History, Profile & Settings, Multi-LLM Orchestration, Docker & Alembic setup, CI workflow.
+- **In Progress / Configurable External Integrations**: Live Judge0 execution, Stripe live checkout, SendGrid email delivery, GitHub App PR commenting, VS Code extension packaging.
+
+---
+
+## 15. License
+
+Licensing for this repository has not yet been specified. Add a `LICENSE` file before public distribution.

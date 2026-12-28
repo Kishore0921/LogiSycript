@@ -1,11 +1,17 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List, Any
 from datetime import datetime
 from enum import Enum
+from typing import Any, List, Optional
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # ─── Enums ─────────────────────────────────────────────────────────────────
 class RoleEnum(str, Enum):
+    student = "student"
+    professional = "professional"
+    institution_admin = "institution_admin"
+
+
+class PublicRoleEnum(str, Enum):
     student = "student"
     professional = "professional"
 
@@ -30,8 +36,8 @@ class ChallengeStatusEnum(str, Enum):
 class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
-    password: str = Field(..., min_length=8)
-    role: RoleEnum = RoleEnum.student
+    password: str = Field(..., min_length=8, max_length=128)
+    role: PublicRoleEnum = PublicRoleEnum.student
 
 
 class LoginRequest(BaseModel):
@@ -41,59 +47,75 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user: "UserOut"
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 class OAuthRequest(BaseModel):
     code: str
     redirect_uri: Optional[str] = None
+    state: Optional[str] = None
 
 
 # ─── User Schemas ──────────────────────────────────────────────────────────
 class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     email: str
     role: RoleEnum
     streak: int
-    avatar_url: Optional[str]
+    total_xp: int = 0
+    level: int = 1
+    avatar_url: Optional[str] = None
+    oauth_provider: Optional[str] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class ProfileUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=255)
+    role: Optional[PublicRoleEnum] = None
 
 
 class PasswordChange(BaseModel):
     current_password: str
-    new_password: str = Field(..., min_length=8)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 # ─── Question Schemas ──────────────────────────────────────────────────────
 class MentorRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=5000)
+    language: Optional[str] = Field("General", max_length=50)
+    context: Optional[str] = Field(None, max_length=4000)
 
 
 class QuestionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     question: str
+    language: Optional[str] = "General"
     response_type: ResponseTypeEnum
-    ai_response: Optional[str]
+    ai_response: Optional[str] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 # ─── Bug Vault Schemas ─────────────────────────────────────────────────────
 class BugVaultRequest(BaseModel):
-    code: str = Field(..., min_length=1)
+    code: str = Field(..., min_length=1, max_length=50000)
     language: str = Field(..., min_length=1, max_length=50)
     problem_statement: Optional[str] = Field(None, max_length=2000)
+    run_execution: bool = False
 
 
 class BugVaultLearnRequest(BaseModel):
@@ -109,6 +131,8 @@ class MetricScore(BaseModel):
 
 
 class AnalysisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     submission_id: int
     correctness: float
@@ -116,36 +140,44 @@ class AnalysisOut(BaseModel):
     maintainability: float
     efficiency: float
     total_score: float
-    weak_concept: Optional[str]
-    error_analysis: Optional[str]
-    debugged_code: Optional[str]
-    optimization_suggestions: Optional[str]
-    time_complexity: Optional[str]
-    space_complexity: Optional[str]
+    weak_concept: Optional[str] = None
+    error_analysis: Optional[str] = None
+    debugged_code: Optional[str] = None
+    optimization_suggestions: Optional[str] = None
+    time_complexity: Optional[str] = None
+    space_complexity: Optional[str] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 # ─── Challenge Schemas ─────────────────────────────────────────────────────
 class ChallengeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
+    analysis_id: Optional[int] = None
+    language: Optional[str] = "Python"
     title: str
     description: str
     difficulty: DifficultyEnum
-    starter_code: Optional[str]
-    learning_objective: Optional[str]
+    starter_code: Optional[str] = None
+    learning_objective: Optional[str] = None
+    expected_io: Optional[str] = None
+    constraints: Optional[str] = None
+    test_cases: Optional[Any] = None
     status: ChallengeStatusEnum
+    submission_code: Optional[str] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
+    completed_at: Optional[datetime] = None
 
 
 class ChallengeSubmit(BaseModel):
     challenge_id: int
-    code: str
+    code: str = Field(..., min_length=1, max_length=50000)
+
+
+class ChallengeCompleteRequest(BaseModel):
+    challenge_id: Optional[int] = None
+    code: Optional[str] = None
 
 
 # ─── Dashboard Schemas ─────────────────────────────────────────────────────
@@ -153,12 +185,14 @@ class StatsOut(BaseModel):
     total_questions: int
     total_analyses: int
     avg_score: float
+    total_challenges: int = 0
     challenges_completed: int
+    pending_challenges: int = 0
     streak: int
 
 
 class ActivityItem(BaseModel):
-    type: str  # "question" | "analysis"
+    type: str
     description: str
     created_at: datetime
     score: Optional[float] = None
@@ -187,8 +221,9 @@ class AnalyticsOut(BaseModel):
 class QuestionHistoryItem(BaseModel):
     id: int
     question: str
+    language: Optional[str] = "General"
     response_type: ResponseTypeEnum
-    ai_response: Optional[str]
+    ai_response: Optional[str] = None
     created_at: datetime
 
 
@@ -198,7 +233,7 @@ class AnalysisHistoryItem(BaseModel):
     language: str
     code_preview: str
     total_score: float
-    weak_concept: Optional[str]
+    weak_concept: Optional[str] = None
     created_at: datetime
 
 

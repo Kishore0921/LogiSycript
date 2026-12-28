@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
-import { BarChart2, TrendingUp, AlertCircle, Brain, Flame, Sparkles, ChevronRight } from 'lucide-react'
+import { BarChart2, TrendingUp, AlertCircle, Brain, Flame, Sparkles } from 'lucide-react'
 import {
-  BarChart, Bar, LineChart, Line, RadarChart, Radar, PolarGrid,
-  PolarAngleAxis, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Cell, Legend
+  BarChart, Bar, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, Cell
 } from 'recharts'
 
 const COLORS = ['#6366f1', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444']
@@ -57,10 +57,6 @@ export default function Analytics() {
   const strong = data?.strong_concepts || []
   const recs = data?.recommendations || []
   const streak = data?.streak || 0
-
-  // Build radar data from concepts
-  const radarData = [...weak.slice(0, 3).map(c => ({ subject: c, value: 35 })),
-                     ...strong.slice(0, 3).map(c => ({ subject: c, value: 85 }))]
 
   const isEmpty = topics.length === 0 && mistakes.length === 0 && trend.length === 0
 

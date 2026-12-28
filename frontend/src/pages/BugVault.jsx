@@ -1,10 +1,10 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import Editor from '@monaco-editor/react'
 import api from '../services/api'
 import { toast } from 'react-hot-toast'
 import {
   Bug, Play, BookOpen, Code2, Lightbulb, ChevronDown, ChevronUp,
-  AlertTriangle, CheckCircle, Zap, Clock, MemoryStick, Target, Award
+  AlertTriangle, CheckCircle, Zap, Clock, Target, Award
 } from 'lucide-react'
 
 const LANGUAGES = [
@@ -128,7 +128,7 @@ export default function BugVault() {
     try {
       const res = await api.post('/bugvault/learn', { submission_id: result.submission_id })
       setLearnResult(res.data.data)
-    } catch (err) {
+    } catch {
       toast.error('Failed to generate learning response.')
     } finally {
       setLearnLoading(false)
@@ -304,7 +304,7 @@ export default function BugVault() {
               {result.complexity && (
                 <Collapsible title="Complexity Analysis" icon={Clock} color="#8b5cf6">
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    {[['Time', result.complexity.time, Clock], ['Space', result.complexity.space, MemoryStick]].map(([k, v, Ic]) => (
+                    {[['Time', result.complexity.time], ['Space', result.complexity.space]].map(([k, v]) => (
                       <div key={k} style={{ flex: 1, padding: '12px 16px', background: 'var(--bg-glass)', borderRadius: 8, minWidth: 120 }}>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{k} Complexity</div>
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 18, fontWeight: 700, color: '#818cf8' }}>{v || 'N/A'}</div>

@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import authService from '../services/authService'
 import api from '../services/api'
 
@@ -8,13 +9,18 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(authService.getUser())
   const [loading, setLoading] = useState(false)
 
+  const logout = useCallback(() => {
+    authService.logout()
+    setUser(null)
+  }, [])
+
   useEffect(() => {
     if (authService.isAuthenticated()) {
       api.get('/profile')
         .then(res => setUser(res.data))
         .catch(() => logout())
     }
-  }, [])
+  }, [logout])
 
   const login = async (data) => {
     setLoading(true)
@@ -36,11 +42,6 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false)
     }
-  }
-
-  const logout = () => {
-    authService.logout()
-    setUser(null)
   }
 
   const updateUser = (updates) => {
