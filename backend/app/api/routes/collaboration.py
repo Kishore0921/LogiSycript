@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import secrets
 from typing import Dict, Set
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -5,13 +7,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
+from app.core.config import settings
 from app.core.security import decode_token
-from app.db.database import get_db
+from app.db.database import SessionLocal, get_db
 from app.db.models import CollabSession, User
 
+logger = logging.getLogger("logisycript.collab")
 router = APIRouter(tags=["Collaboration"])
 
-# In-memory WebSocket room registry
+# Local WebSocket connections per room; Redis Pub/Sub bridges multiple workers when available
 _rooms: Dict[str, Set[WebSocket]] = {}
 
 
@@ -23,6 +27,16 @@ class CollabCreateRequest(BaseModel):
 
 class CollabUpdateRequest(BaseModel):
     code_content: str
+
+
+def _get_redis_client():
+    if not settings.REDIS_URL:
+        return None
+    try:
+        import redis.asyncio as aioredis
+        return aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+    except Exception:
+        return None
 
 
 @router.post("/collab/sessions")
@@ -128,20 +142,73 @@ async def update_session_code(
 @router.websocket("/ws/collab/{session_code}")
 async def collab_websocket(websocket: WebSocket, session_code: str, token: str = ""):
     payload = decode_token(token, expected_type="access")
-    if not payload:
+    if not payload or not payload.get("sub"):
         await websocket.close(code=1008)
         return
 
+    try:
+        user_id = int(payload["sub"])
+    except (TypeError, ValueError):
+        await websocket.close(code=1008)
+        return
+
+    room_key = session_code.upper()
+    db = SessionLocal()
+    try:
+        session = db.query(CollabSession).filter(CollabSession.session_code == room_key, CollabSession.is_active == True).first()  # noqa: E712
+        if not session or (session.owner_id != user_id and user_id not in (session.participant_ids or [])):
+            await websocket.close(code=1008)
+            return
+    finally:
+        db.close()
+
     await websocket.accept()
-    room = _rooms.setdefault(session_code.upper(), set())
+    room = _rooms.setdefault(room_key, set())
     room.add(websocket)
+
+    # Optional Redis Pub/Sub bridge for multi-worker deployments
+    redis_client = _get_redis_client()
+    pubsub = None
+    reader_task = None
+    channel_name = f"collab:{room_key}"
+    if redis_client is not None:
+        try:
+            await redis_client.ping()
+            pubsub = redis_client.pubsub()
+            await pubsub.subscribe(channel_name)
+
+            async def _redis_listener():
+                async for msg in pubsub.listen():
+                    if msg.get("type") == "message":
+                        data = msg.get("data", "")
+                        if isinstance(data, str) and not data.startswith(f"{user_id}:"):
+                            _, content = data.split(":", 1) if ":" in data else ("", data)
+                            await websocket.send_text(content)
+
+            reader_task = asyncio.create_task(_redis_listener())
+        except Exception:
+            redis_client = None
+            pubsub = None
+
     try:
         while True:
             data = await websocket.receive_text()
-            for client in list(room):
-                if client != websocket:
-                    await client.send_text(data)
+            if redis_client is not None and pubsub is not None:
+                await redis_client.publish(channel_name, f"{user_id}:{data}")
+            else:
+                for client in list(room):
+                    if client != websocket:
+                        await client.send_text(data)
     except WebSocketDisconnect:
+        pass
+    finally:
         room.discard(websocket)
         if not room:
-            _rooms.pop(session_code.upper(), None)
+            _rooms.pop(room_key, None)
+        if reader_task is not None:
+            reader_task.cancel()
+        if pubsub is not None:
+            await pubsub.unsubscribe(channel_name)
+            await pubsub.close()
+        if redis_client is not None:
+            await redis_client.close()

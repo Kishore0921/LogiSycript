@@ -5,21 +5,20 @@ import { useTheme } from '../../context/ThemeContext'
 import NotificationBell from '../NotificationBell'
 import {
   LayoutDashboard, Brain, Bug, Target, BarChart2, History, User, Settings,
-  Trophy, Users, CreditCard, LogOut, Sun, Moon, Menu, X, Zap, ChevronLeft
+  Trophy, Users, LogOut, Sun, Moon, Menu, X, Zap, ChevronLeft
 } from 'lucide-react'
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/mentor',    icon: Brain,           label: 'Code Mentor' },
-  { to: '/bugvault',  icon: Bug,             label: 'Bug Vault' },
-  { to: '/challenges', icon: Target,         label: 'Challenges' },
-  { to: '/analytics', icon: BarChart2,       label: 'Analytics' },
-  { to: '/history',   icon: History,         label: 'History' },
-  { to: '/leaderboard', icon: Trophy,        label: 'Leaderboard' },
-  { to: '/collab',    icon: Users,           label: 'Collaborate' },
-  { to: '/pricing',   icon: CreditCard,      label: 'Plans' },
-  { to: '/profile',   icon: User,            label: 'Profile' },
-  { to: '/settings',  icon: Settings,        label: 'Settings' },
+  { to: '/mentor', icon: Brain, label: 'Code Mentor' },
+  { to: '/bugvault', icon: Bug, label: 'Bug Vault' },
+  { to: '/challenges', icon: Target, label: 'Challenges' },
+  { to: '/analytics', icon: BarChart2, label: 'Analytics' },
+  { to: '/history', icon: History, label: 'History' },
+  { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
+  { to: '/collab', icon: Users, label: 'Collaborate' },
+  { to: '/profile', icon: User, label: 'Profile' },
+  { to: '/settings', icon: Settings, label: 'Settings' },
 ]
 
 export default function AppLayout({ children }) {
@@ -63,7 +62,7 @@ export default function AppLayout({ children }) {
         </div>
 
         {/* Nav */}
-        <nav style={{ flex: 1, padding: '16px 8px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
+        <nav style={{ flex: 1, minHeight: 0, padding: '16px 8px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
           {navItems.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}

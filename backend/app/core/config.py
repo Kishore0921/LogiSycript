@@ -44,14 +44,14 @@ class Settings(BaseSettings):
     # ── AI Providers (Multi-LLM Orchestration) ───────────────────
     NVIDIA_API_KEY: Optional[str] = None
     NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"
+    NVIDIA_MODEL: str = "meta/llama-3.3-70b-instruct"
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
-    ANTHROPIC_MODEL: str = "claude-3-5-haiku-latest"
+    ANTHROPIC_MODEL: str = "claude-haiku-5-5"
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.0-flash"
-    AI_PROVIDER: str = "nvidia"  # "nvidia", "openai", "anthropic", or "gemini"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    AI_PROVIDER: str = "gemini"  # "nvidia", "openai", "anthropic", or "gemini"
     AI_ALLOW_FALLBACK: bool = True
     AI_TIMEOUT_SECONDS: int = 45
 

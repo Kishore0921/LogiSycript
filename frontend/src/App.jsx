@@ -19,7 +19,7 @@ import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Leaderboard from './pages/Leaderboard'
 import Collaboration from './pages/Collaboration'
-import Pricing from './pages/Pricing'
+import GoogleCallback from './pages/GoogleCallback'
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth()
@@ -55,6 +55,7 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
             <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+            <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
             {/* Protected App */}
             <Route path="/dashboard" element={<ProtectedRoute><AppLayout><Dashboard /></AppLayout></ProtectedRoute>} />
@@ -66,7 +67,6 @@ export default function App() {
             <Route path="/history" element={<ProtectedRoute><AppLayout><History /></AppLayout></ProtectedRoute>} />
             <Route path="/leaderboard" element={<ProtectedRoute><AppLayout><Leaderboard /></AppLayout></ProtectedRoute>} />
             <Route path="/collab" element={<ProtectedRoute><AppLayout><Collaboration /></AppLayout></ProtectedRoute>} />
-            <Route path="/pricing" element={<ProtectedRoute><AppLayout><Pricing /></AppLayout></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><AppLayout><Settings /></AppLayout></ProtectedRoute>} />
 

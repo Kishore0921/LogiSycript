@@ -70,9 +70,23 @@ export default function Settings() {
             <h3 style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)' }}>AI Provider Status</h3>
           </div>
           {aiHealth ? (
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>Preferred Provider: <span className="badge badge-primary">{aiHealth.preferred_provider}</span></div>
+              <div>Fallback Available: {aiHealth.fallback_available ? 'Yes' : 'No'}</div>
               <div>Configured Providers: {aiHealth.configured_providers?.length ? aiHealth.configured_providers.join(', ') : 'None configured'}</div>
+              {aiHealth.providers && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, marginTop: 6 }}>
+                  {Object.entries(aiHealth.providers).map(([name, info]) => (
+                    <div key={name} style={{ padding: 10, borderRadius: 8, background: 'var(--bg-glass)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontWeight: 600, textTransform: 'capitalize', color: 'var(--text-primary)' }}>{name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Model: {info.model || 'N/A'}</div>
+                      <div style={{ fontSize: 11, color: info.status === 'operational' ? '#10b981' : 'var(--text-secondary)' }}>
+                        Status: {info.status}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading AI status...</p>

@@ -3,6 +3,10 @@
 ## [1.0.0] — 2026-12-28
 
 ### Added
+- Migrated Gemini integration from deprecated `google-generativeai` to `google-genai` SDK (`gemini-2.5-flash`).
+- Updated NVIDIA NIM (`meta/llama-3.3-70b-instruct`) and Anthropic (`claude-haiku-5-5`) model defaults with intelligent permanent-vs-retryable error classification and admin `POST /ai/diagnose`.
+- Added Redis Pub/Sub bridge + WebSocket membership authorization to Collaboration.
+- Added Vitest + React Testing Library test suite (`frontend/src/__tests__/app.test.jsx`) and expanded backend AI/module test suite (`backend/tests/test_ai_and_modules.py`).
 - Alembic database migrations (`backend/alembic/`) and PostgreSQL connection pooling.
 - Refresh token rotation (`/refresh`, `/logout`), password strength validation, and account deletion (`DELETE /profile`).
 - Multi-LLM orchestration with OpenAI, Google Gemini, Anthropic Claude, and NVIDIA NIM + `/ai/health` endpoint.

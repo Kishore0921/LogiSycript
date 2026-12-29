@@ -232,16 +232,27 @@ cd backend
 pytest tests/ -v --tb=short
 ```
 
-**Frontend Lint & Build:**
+**Frontend Lint, Tests & Build:**
 ```bash
 cd frontend
 npm run lint
+npm test
 npm run build
 ```
 
 ---
 
-## 12. Troubleshooting
+## 12. AI Provider Configuration
+
+LogiSycript supports **Google Gemini** (`google-genai` SDK, default `gemini-2.5-flash`), **OpenAI** (`gpt-4o-mini`), **Anthropic Claude** (`claude-haiku-5-5`), and **NVIDIA NIM** (`meta/llama-3.3-70b-instruct` with configurable `NVIDIA_BASE_URL`).
+
+- Permanent errors (invalid API keys, insufficient credits/quota, retired/missing models) are **not** retried on the failing provider; when `AI_ALLOW_FALLBACK=true`, orchestration automatically switches to the next configured provider.
+- Transient rate limits (`429`) and upstream timeouts are retried with bounded backoff.
+- Inspect provider status via `GET /ai/health` (or run an admin-only live probe via `POST /ai/diagnose`).
+
+---
+
+## 13. Troubleshooting
 
 - **Port 8000 or 5173 already in use**: Stop conflicting processes or remap ports in `docker-compose.yml`.
 - **AI service returns 503**: Ensure at least one valid provider key is set in `.env` and `AI_PROVIDER` matches it. Check `GET /ai/health`.
@@ -250,19 +261,19 @@ npm run build
 
 ---
 
-## 13. Security
+## 14. Security
 
 See [SECURITY.md](SECURITY.md) for secret management, JWT rotation, user-level data isolation, code execution isolation, and vulnerability reporting.
 
 ---
 
-## 14. Roadmap
+## 15. Roadmap
 
 - **Completed**: Auth + JWT refresh rotation, Role-based access, Dashboard, Code Mentor (`Code It` & `Learn`), Bug Vault + deterministic Metric Score, Adaptive Micro-Challenges, Analytics, History, Profile & Settings, Multi-LLM Orchestration, Docker & Alembic setup, CI workflow.
 - **In Progress / Configurable External Integrations**: Live Judge0 execution, Stripe live checkout, SendGrid email delivery, GitHub App PR commenting, VS Code extension packaging.
 
 ---
 
-## 15. License
+## 16. License
 
 Licensing for this repository has not yet been specified. Add a `LICENSE` file before public distribution.

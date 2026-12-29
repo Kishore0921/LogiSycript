@@ -1,3 +1,4 @@
+
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import authService from '../services/authService'
@@ -44,6 +45,17 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const googleLogin = useCallback(async (code, redirectUri) => {
+    setLoading(true)
+    try {
+      const res = await authService.googleOAuth(code, redirectUri)
+      setUser(res.user)
+      return res
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
   const updateUser = (updates) => {
     const updated = { ...user, ...updates }
     setUser(updated)
@@ -51,7 +63,18 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, isAuthenticated: !!user }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        googleLogin,
+        logout,
+        updateUser,
+        isAuthenticated: !!user,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

@@ -35,7 +35,8 @@ logger = logging.getLogger("logisycript")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings.validate_production_settings()
-    init_db()
+    if settings.ENVIRONMENT.lower() != "production":
+        init_db()
     yield
 
 

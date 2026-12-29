@@ -95,6 +95,7 @@ export default function BugVault() {
   const [learnLoading, setLearnLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [learnResult, setLearnResult] = useState(null)
+  const [errorMsg, setErrorMsg] = useState(null)
   const editorTheme = document.documentElement.classList.contains('light') ? 'vs-light' : 'vs-dark'
 
   const analyze = async () => {
@@ -105,18 +106,27 @@ export default function BugVault() {
     setLoading(true)
     setResult(null)
     setLearnResult(null)
+    setErrorMsg(null)
     try {
       const res = await api.post('/bugvault/analyze', {
         code,
         language: lang.split('/')[0],
         problem_statement: problem,
       })
+      if (res.data?.error) {
+        const msg = res.data.message || 'AI analysis unavailable. Please try again.'
+        setErrorMsg(msg)
+        toast.error(msg)
+        return
+      }
       setResult(res.data)
       if (res.data.micro_challenge_generated) {
         toast.success(`🎯 Micro-challenge unlocked! Check your dashboard.`, { duration: 5000 })
       }
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Analysis failed. Please try again.')
+      const msg = err.response?.data?.detail || 'Analysis failed. Please try again.'
+      setErrorMsg(msg)
+      toast.error(msg)
     } finally {
       setLoading(false)
     }
@@ -152,6 +162,13 @@ export default function BugVault() {
           Paste your code for deep AI analysis — metric scoring, error detection, and optimized debugged code.
         </p>
       </div>
+
+      {errorMsg && (
+        <div className="glass-card" style={{ padding: 16, marginBottom: 20, borderColor: 'rgba(239,68,68,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <span style={{ color: '#ef4444', fontSize: 14 }}>{errorMsg}</span>
+          <button type="button" className="btn-secondary" onClick={analyze} disabled={loading}>Retry</button>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
         {/* LEFT: Input Panel */}
