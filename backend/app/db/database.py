@@ -63,3 +63,28 @@ def init_db():
                     cols = {c["name"] for c in inspector.get_columns(table)}
                     if col not in cols:
                         conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
+
+            # Fix legacy SQLite audit_log tables where id was BIGINT (non-autoincrement in SQLite)
+            if "audit_log" in existing_tables:
+                audit_cols = {c["name"]: str(c["type"]).upper() for c in inspector.get_columns("audit_log")}
+                if "BIGINT" in audit_cols.get("id", ""):
+                    conn.execute(text(
+                        "CREATE TABLE audit_log_new ("
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                        "user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, "
+                        "action VARCHAR(100) NOT NULL, "
+                        "resource_type VARCHAR(50), "
+                        "resource_id INTEGER, "
+                        "details JSON, "
+                        "result VARCHAR(50), "
+                        "ip_address VARCHAR(45), "
+                        "timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)"
+                    ))
+                    conn.execute(text(
+                        "INSERT INTO audit_log_new (id, user_id, action, resource_type, resource_id, details, result, ip_address, timestamp) "
+                        "SELECT id, user_id, action, resource_type, resource_id, details, result, ip_address, timestamp FROM audit_log"
+                    ))
+                    conn.execute(text("DROP TABLE audit_log"))
+                    conn.execute(text("ALTER TABLE audit_log_new RENAME TO audit_log"))
+                    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_user_action ON audit_log (user_id, action)"))
+                    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_timestamp ON audit_log (timestamp)"))
